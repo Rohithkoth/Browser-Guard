@@ -1,0 +1,16 @@
+/* Google search suggestions. */
+
+/* What you've typed matches a rule: hide the whole suggestion dropdown. */
+html.sg-suggest-blocked form[action="/search"] [role="listbox"],
+html.sg-suggest-blocked .sg-suggest-list {
+  display: none !important;
+}
+
+/* Pre-hide: suggestion rows stay invisible until Spoiler Guard has checked
+   them, so a spoiler suggestion never flashes. */
+html.sg-armed form[action="/search"] [role="listbox"] > li:not([data-sg-checked]),
+html.sg-armed form[action="/search"] [role="listbox"] [role="option"]:not([data-sg-checked]),
+html.sg-armed .sg-suggest-list > li:not([data-sg-checked]),
+html.sg-armed .sg-suggest-list [role="option"]:not([data-sg-checked]) {
+  visibility: hidden !important;
+}
