@@ -106,6 +106,48 @@ Pick a hashtag or word that is in your feed today (for example, a show or a team
 | H5 | Open a covered post's link directly (paste its URL) | The post dialog/page is covered. |
 | H6 | Scroll the feed for a while | New posts are covered as they load. |
 
+## K. Remove from page
+
+| ID | Steps | Expected |
+|---|---|---|
+| K1 | Edit `Test MC`, choose **Remove it from the page**, save. | Rules list shows "Removes". |
+| K2 | YouTube home and a `minecraft` search. | Minecraft videos are gone, with no covers and no thumbnails; the grid or list closes up around them. |
+| K3 | Scroll down several pages. | New Minecraft results never appear, not even briefly. |
+| K4 | Watch an unrelated video; check the sidebar. | No Minecraft recommendations. |
+| K5 | Switch the rule back to **Cover it** with the page open. | Covers appear in place, without a refresh. |
+| K6 | Have a cover rule and a remove rule that both match one video (e.g. `minecraft pasta` with `Test Pasta` on Cover). | The video is removed, not covered. |
+| K7 | Export rules; open the file. | The removing rule has a `mode: hide` line. |
+
+## L. YouTube comments
+
+With `Test MC` active, open a popular Minecraft-adjacent video (or any video with comments mentioning Minecraft).
+
+| ID | Steps | Expected |
+|---|---|---|
+| L1 | Scroll to the comments. | Comments mentioning Minecraft show a one-line cover: "Blocked: Test MC · @author · 3 days ago". Other comments read normally. |
+| L2 | Keep scrolling. | Newly loaded comments arrive already covered; no comment text flashes. |
+| L3 | Click **View replies** on a thread. | Matching replies are covered; other replies are readable. The thread isn't covered as a whole. |
+| L4 | Click **Show anyway** twice on a comment. | Only that comment is revealed. Liking it doesn't re-cover it. |
+| L5 | Switch the rule to **Remove it from the page**. | Matching comments disappear; the list closes up. |
+| L6 | Sort comments by **Newest first**. | The re-ordered list is checked the same way. |
+
+## M. Google search suggestions
+
+With `Test MC` active (`minecraft`). Use google.com in a new tab.
+
+| ID | Steps | Expected |
+|---|---|---|
+| M1 | Type `mine` slowly. | Suggestions appear, but none containing "minecraft". Unrelated ones ("minesweeper", "mines near me") are shown. |
+| M2 | Keep typing to `minecraft`. | The dropdown disappears entirely the moment the word is complete, and stays gone. |
+| M3 | Continue to `minecraft update`. | Still no dropdown. |
+| M4 | Delete back to `mine`. | The dropdown returns, still without "minecraft" suggestions. |
+| M5 | Search for `minecraft` (press Enter), then click the search box on the results page. | No dropdown. |
+| M6 | Turn `Test MC` off in Spoiler Guard, click the search box again. | Suggestions return without a refresh. |
+| M7 | Click into an empty search box (trending searches). | Any trending suggestion containing a keyword is missing; the rest show. |
+| M8 | Check the results page. | Results are **not** filtered yet; that's expected. |
+
+If suggestions that should be hidden still show, right-click one → **Inspect** and note the elements around it (the list's `role` and tag names).
+
 ## J. Import and export
 
 | ID | Steps | Expected |

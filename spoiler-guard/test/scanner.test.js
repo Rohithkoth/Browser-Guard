@@ -421,3 +421,165 @@ test('view counts are not mistaken for an upload time', () => {
   apply([DOOMSDAY]);
   assert.equal(cover(hostOf($('#v'))).meta.textContent, 'Movie Talk');
 });
+
+const HIDE = { ...DOOMSDAY, id: 'h', name: 'Doomsday (remove)', mode: 'hide' };
+
+test('"Remove from page" rules take matching cards out of the page entirely', () => {
+  const { w, apply, $, hostOf } = setup(ytCard('spoiler', 'Avengers Doomsday leak') + ytCard('safe', 'Cooking pasta'));
+  apply([HIDE]);
+  assert.ok($('#spoiler').classList.contains('sg-removed'));
+  assert.ok(!$('#spoiler').classList.contains('sg-concealed'));
+  assert.equal(hostOf($('#spoiler')), null, 'no cover, so no reveal button');
+  assert.ok(!$('#safe').classList.contains('sg-removed'));
+  assert.ok($('#spoiler').hasAttribute('data-sg-checked'));
+  // The stylesheet takes it out of the layout.
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/content/content.css'), 'utf8');
+  assert.match(css, /\.sg-removed\s*\{\s*display:\s*none !important;/);
+  void w;
+});
+
+test('removed cards come back when the rule is turned off or switched to cover', () => {
+  const { apply, $, hostOf } = setup(ytCard('spoiler', 'Avengers Doomsday leak'));
+  apply([HIDE]);
+  apply([{ ...HIDE, mode: 'cover' }]);
+  assert.ok(!$('#spoiler').classList.contains('sg-removed'));
+  assert.ok($('#spoiler').classList.contains('sg-concealed'));
+  assert.ok(hostOf($('#spoiler')));
+  apply([{ ...HIDE, enabled: false }]);
+  assert.ok(!$('#spoiler').classList.contains('sg-removed'));
+  assert.ok(!$('#spoiler').classList.contains('sg-concealed'));
+});
+
+test('when a cover rule and a remove rule both match, the item is removed', () => {
+  const { apply, $, hostOf } = setup(ytCard('both', 'Doctor Doom in GTA 6'));
+  apply([GTA, { ...HIDE, keywords: ['Doctor Doom'] }]);
+  assert.ok($('#both').classList.contains('sg-removed'));
+  assert.equal(hostOf($('#both')), null);
+});
+
+test('a video revealed with "Show video" is removed once its rule is set to remove', () => {
+  const { apply, $, hostOf } = setup(ytCard('spoiler', 'Avengers Doomsday ending'));
+  apply([DOOMSDAY]);
+  const host = hostOf($('#spoiler'));
+  host._sg.button.click(); host._sg.button.click(); host._sg.button.click();
+  assert.ok(!$('#spoiler').classList.contains('sg-concealed'));
+  apply([{ ...DOOMSDAY, mode: 'hide' }]);
+  assert.ok($('#spoiler').classList.contains('sg-removed'));
+});
+
+test('cards added later are removed too (infinite scroll)', async () => {
+  const { w, apply, $ } = setup('<div id="feed"></div>');
+  apply([HIDE]);
+  const box = w.document.createElement('div');
+  box.innerHTML = ytCard('late', 'Avengers Doomsday set photos') + ytCard('late-safe', 'Lo-fi beats');
+  $('#feed').append(box);
+  await flush();
+  assert.ok($('#late').classList.contains('sg-removed'));
+  assert.ok(!$('#late-safe').classList.contains('sg-removed'));
+});
+
+// YouTube comments: a thread holds the top comment and a replies section,
+// each comment its own element.
+const comment = (id, author, time, text) =>
+  `<ytd-comment-view-model id="${id}"><div id="header-author">` +
+  `<a id="author-text" href="/@${author}"><span>@${author}</span></a>` +
+  `<a id="published-time-text" href="/watch?v=x&lc=${id}">${time}</a></div>` +
+  `<div id="content-text"><span>${text}</span></div>` +
+  `<div id="toolbar"><span id="vote-count-middle">12</span></div></ytd-comment-view-model>`;
+
+const thread = (id, top, replies = []) =>
+  `<ytd-comment-thread-renderer id="${id}">${top}` +
+  `<ytd-comment-replies-renderer><div id="contents">${replies.join('')}</div></ytd-comment-replies-renderer>` +
+  `</ytd-comment-thread-renderer>`;
+
+test('comments: a spoiler comment is covered on its own; others stay readable', () => {
+  const { apply, $, hostOf } = setup(
+    '<ytd-comments><div id="contents">' +
+      thread('t1', comment('c1', 'fan1', '3 days ago', 'Cannot believe Doctor Doom dies at the end'), [
+        comment('r1', 'fan2', '2 days ago', 'right?? no way'),
+        comment('r2', 'fan3', '1 day ago (edited)', 'Avengers Doomsday was wild'),
+      ]) +
+      thread('t2', comment('c2', 'fan4', '5 hours ago', 'Great video, thanks!')) +
+    '</div></ytd-comments>',
+  );
+  apply([DOOMSDAY]);
+  assert.ok($('#c1').classList.contains('sg-concealed'));
+  assert.ok($('#r2').classList.contains('sg-concealed'));
+  assert.ok(!$('#r1').classList.contains('sg-concealed'), 'an innocent reply stays visible');
+  assert.ok(!$('#c2').classList.contains('sg-concealed'));
+  assert.ok(!$('#t1').classList.contains('sg-concealed'), 'the thread itself is not covered');
+  for (const id of ['c1', 'r1', 'r2', 'c2']) assert.ok($('#' + id).hasAttribute('data-sg-checked'), id);
+  assert.equal($('#t1').querySelectorAll('.sg-overlay-host').length, 2);
+  void hostOf;
+});
+
+test('comments: compact cover with author and time, single "Show anyway" step', () => {
+  const { apply, $, hostOf } = setup(thread('t1', comment('c1', 'fan1', '3 days ago (edited)', 'Doctor Doom dies')));
+  apply([DOOMSDAY]);
+  const c = hostOf($('#c1'))._sg;
+  assert.ok(c.box.classList.contains('compact'));
+  assert.equal(c.meta.textContent, '@fan1 · 3 days ago');
+  assert.equal(c.button.textContent, 'Show anyway');
+  c.button.click();
+  assert.equal(c.button.textContent, 'Click again to show');
+  c.button.click();
+  assert.ok(!$('#c1').classList.contains('sg-concealed'));
+});
+
+test('comments: video covers are not compact', () => {
+  const { apply, $, hostOf } = setup(ytCard('v', 'Avengers Doomsday trailer'));
+  apply([DOOMSDAY]);
+  assert.ok(!hostOf($('#v'))._sg.box.classList.contains('compact'));
+});
+
+test('comments: an author whose name contains a keyword is left off the cover', () => {
+  const { apply, $, hostOf } = setup(thread('t1', comment('c1', 'DoctorDoom', '1 day ago', 'Doctor Doom wins')));
+  apply([{ ...DOOMSDAY, keywords: ['Doctor Doom', 'DoctorDoom'] }]);
+  assert.equal(hostOf($('#c1'))._sg.meta.textContent, '1 day ago');
+});
+
+test('comments: "Remove from page" rules remove matching comments', () => {
+  const { apply, $ } = setup(thread('t1', comment('c1', 'fan1', '3 days ago', 'Doctor Doom dies'), [comment('r1', 'fan2', '2 days ago', 'nice')]));
+  apply([{ ...DOOMSDAY, mode: 'hide' }]);
+  assert.ok($('#c1').classList.contains('sg-removed'));
+  assert.ok(!$('#r1').classList.contains('sg-removed'));
+});
+
+test('comments: ones that load while scrolling, and expanded replies, are checked', async () => {
+  const { w, apply, $ } = setup('<ytd-comments><div id="contents"></div></ytd-comments>');
+  apply([DOOMSDAY]);
+  $('#contents').insertAdjacentHTML('beforeend', thread('t9', comment('c9', 'late', '4 days ago', 'the ending of Avengers Doomsday!!'), []));
+  await flush();
+  assert.ok($('#c9').classList.contains('sg-concealed'));
+  // Clicking "View replies" inserts replies into the existing thread.
+  $('#t9 ytd-comment-replies-renderer #contents').insertAdjacentHTML('beforeend',
+    comment('r9', 'r', '3 days ago', 'Doctor Doom though') + comment('r10', 'r2', '3 days ago', 'lol'));
+  await flush();
+  assert.ok($('#r9').classList.contains('sg-concealed'));
+  assert.ok(!$('#r10').classList.contains('sg-concealed'));
+  assert.ok($('#r10').hasAttribute('data-sg-checked'));
+  void w;
+});
+
+test('comments: a like-count change does not re-cover a comment you revealed', async () => {
+  const { apply, $, hostOf } = setup(thread('t1', comment('c1', 'fan1', '3 days ago', 'Doctor Doom dies')));
+  apply([DOOMSDAY]);
+  const c = hostOf($('#c1'))._sg;
+  c.button.click(); c.button.click();
+  $('#c1 #vote-count-middle').textContent = '13';
+  await flush();
+  assert.ok(!$('#c1').classList.contains('sg-concealed'));
+});
+
+test('comments: a reused comment element showing a different comment is re-checked', async () => {
+  const { apply, $, hostOf } = setup(thread('t1', comment('c1', 'fan1', '3 days ago', 'Doctor Doom dies')));
+  apply([DOOMSDAY]);
+  const c = hostOf($('#c1'))._sg;
+  c.button.click(); c.button.click();
+  assert.ok(!$('#c1').classList.contains('sg-concealed'));
+  // Same element, now a different comment (new lc= id) that is also a spoiler.
+  $('#c1 #published-time-text').setAttribute('href', '/watch?v=x&lc=other');
+  $('#c1 #content-text span').textContent = 'Avengers Doomsday post-credits explained';
+  await flush();
+  assert.ok($('#c1').classList.contains('sg-concealed'));
+});

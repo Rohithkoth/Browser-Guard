@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Spoiler Guard",
-  "version": "0.3.0",
-  "description": "Covers YouTube videos and Instagram posts that match your spoiler rules.",
+  "version": "0.4.0",
+  "description": "Hides YouTube videos and comments, Instagram posts and Google search suggestions that match your spoiler rules.",
   "permissions": [
     "storage"
   ],
@@ -51,6 +51,25 @@
       "css": [
         "src/content/content.css",
         "src/content/prehide-instagram.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.google.com/*"
+      ],
+      "js": [
+        "src/shared/normalize.js",
+        "src/shared/rules.js",
+        "src/shared/storage.js",
+        "src/shared/overlay.js",
+        "src/shared/scanner.js",
+        "src/platforms/google.js",
+        "src/content/main.js"
+      ],
+      "css": [
+        "src/content/content.css",
+        "src/content/prehide-google.css"
       ],
       "run_at": "document_start"
     }
