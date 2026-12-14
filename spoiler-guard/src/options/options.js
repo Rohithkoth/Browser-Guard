@@ -10,6 +10,11 @@
   const messages = $('form-messages');
   const list = $('rule-list');
 
+  const selectedMode = () => form.querySelector('input[name="rule-mode"]:checked').value;
+  const setMode = (mode) => {
+    form.querySelector(`input[name="rule-mode"][value="${SG.ruleMode({ mode })}"]`).checked = true;
+  };
+
   let rules = [];
   let editingId = null;
 
@@ -53,6 +58,7 @@
     keywordsInput.value = rule.keywords.join('\n');
     startsInput.value = toLocalInput(rule.startsAt);
     expiresInput.value = toLocalInput(rule.expiresAt);
+    setMode(rule.mode);
     $('form-title').textContent = 'Edit rule';
     $('save-rule').textContent = 'Save changes';
     $('cancel-edit').hidden = false;
@@ -106,7 +112,10 @@
         return el('li', { className: 'rule ' + status }, [
           el('div', { className: 'rule-main' }, [
             el('strong', { textContent: rule.name }),
-            el('span', { className: 'meta', textContent: `${statusLabel(rule, now)} · ${count} keyword${count === 1 ? '' : 's'}` }),
+            el('span', {
+              className: 'meta',
+              textContent: `${statusLabel(rule, now)} · ${SG.ruleMode(rule) === 'hide' ? 'Removes' : 'Covers'} · ${count} keyword${count === 1 ? '' : 's'}`,
+            }),
           ]),
           el('div', { className: 'row' }, [toggle, edit, del]),
         ]);
@@ -123,6 +132,7 @@
         keywords: keywordsInput.value.split('\n'),
         startsAt: fromLocalInput(startsInput.value),
         expiresAt: fromLocalInput(expiresInput.value),
+        mode: selectedMode(),
       },
       now,
     );

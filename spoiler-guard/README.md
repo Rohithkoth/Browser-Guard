@@ -1,6 +1,6 @@
 # Spoiler Guard
 
-A personal Chrome extension that covers YouTube videos and Instagram posts matching your spoiler rules. Everything runs locally: no server, no accounts, no network requests, no cost.
+A personal Chrome extension that covers YouTube videos, YouTube comments and Instagram posts matching your spoiler rules, and hides matching Google search suggestions. Everything runs locally: no server, no accounts, no network requests, no cost.
 
 ## How it works
 
@@ -22,7 +22,8 @@ A personal Chrome extension that covers YouTube videos and Instagram posts match
 | `src/shared/details.js` | Small helpers platform files use to pull a card's title, channel and upload time. |
 | `src/shared/rulefile.js` | Reads and writes the plain-text rule file format used for import/export, and merges imported rules into yours. |
 | `src/shared/scanner.js` | The engine. Finds cards on the page, watches for new or changed ones, runs each through the rules, and tells the overlay what to cover. |
-| `src/platforms/youtube.js` | YouTube-specific: the element names YouTube uses for video cards, and where each card keeps its title, channel and upload time. |
+| `src/platforms/youtube.js` | YouTube-specific: the element names YouTube uses for video cards and comments, and where each keeps its title, channel/author and upload time. |
+| `src/platforms/google.js` | Google-specific: finds the suggestion dropdown under the search box, removes matching suggestions, and hides the whole dropdown while what you've typed matches a rule. |
 | `src/platforms/instagram.js` | Instagram-specific: how to recognize feed posts and grid tiles, and where a post keeps its caption, author and time. |
 | `src/content/main.js` | The startup script injected into each YouTube/Instagram tab. Picks the right platform, loads your rules, starts the scanner, and re-applies rules when they change, start or end. |
 | `src/content/content.css` | Hides everything inside a covered card and positions the cover. |
@@ -43,6 +44,9 @@ A personal Chrome extension that covers YouTube videos and Instagram posts match
 - **Checked before paint, once per frame.** Page changes are collected by a `MutationObserver` and each affected card is checked at most once per animation frame, just before the browser paints. Background tabs don't run animation frames, so they do no work. A reused card that switches to a different video is checked immediately instead, so a new spoiler thumbnail can't show for even one frame.
 - **No needless re-scans.** Re-applying identical rules is a no-op, and switching to a tab only re-applies rules if a start or end time passed while it was hidden. The cover being added or removed doesn't trigger a re-check of its own card.
 - **Two-step reveal.** **Show title** needs a second click within 3 seconds ("Click again to show title"), so a stray click can't spoil anything. The title then appears on the cover while the thumbnail stays hidden. **Show video** removes the cover. Cards where no title can be found get a single **Show anyway** step instead. A revealed item stays revealed for that video or post ID, even through small in-place updates like view counts. The reveal is forgotten when the card element is reused for different content or the page reloads.
+- **Cover or remove.** Each rule chooses what happens to a match. **Cover it** (default) shows the cover with its reveal buttons. **Remove it from the page** takes the item out of the layout with `display: none`: no thumbnail, no cover, no way to reveal it, and the feed closes up around the gap. If a cover rule and a remove rule both match an item, it's removed.
+- **Comments.** Each YouTube comment and reply is checked on its own, so one spoiler reply doesn't hide the whole thread. Comments get a one-line cover ("Blocked: <rule> · @author · 3 days ago") with a single **Show anyway** step, since there's no title to reveal first. "Remove from page" rules remove matching comments. Comments that load as you scroll, and replies you expand, are checked before they appear.
+- **Google search suggestions.** If what you've typed in Google's search box matches a rule ("avengers doomsday", "doctor doom", "#AvengersDoomsday"), the whole suggestion dropdown is hidden, since any continuation could be a spoiler. This is checked on every keystroke, before Google has fetched suggestions, so the list never appears. If what you've typed doesn't match ("avengers"), only the suggestions that do match are removed. Suggestions are always removed, never covered, because a cover would still be a clickable hint. Scheduled and paused rules behave as everywhere else. This covers the search box on google.com and on results pages. Chrome's address bar can't be filtered by an extension; see Known limitations.
 - **Details on the cover.** Channel and upload time are read from the card and shown as plain text. Any part that itself contains a blocked keyword (for example, a channel named after the movie) is left off. Upload times are recognized in YouTube's English wording, long or short ("3 days ago", "3d ago", "2mo ago", "1y ago").
 - **Text extraction.** Card text is read node by node and joined with spaces, so text in neighbouring elements doesn't run together. (`textContent` would turn "12:34" + "Doctor Doom" into "12:34Doctor Doom" and miss the keyword.)
 - **Idle when unused.** With no active rules, the scanner stops watching the page entirely.
@@ -72,7 +76,9 @@ A personal Chrome extension that covers YouTube videos and Instagram posts match
 10. **Persistence.** Restart Chrome; the rule should still be there.
 11. **Instagram.** Make a rule for a hashtag you follow or that appears in your feed. Check the home feed, a hashtag page, and a profile grid.
 
-12. **Import/export.** Settings → **Share rules** → **Import from file…** and pick `examples/test-rules.txt`. Two rules are added. **Export all rules** downloads a `.txt` you can send to someone else.
+12. **Remove from page.** Edit `Test` and choose **Remove it from the page**. The Minecraft results disappear entirely instead of being covered, and the results close up around them. Switch back to **Cover it** and the covers return without a refresh.
+13. **Comments.** Open a popular Minecraft video and scroll to the comments. Comments mentioning Minecraft get a one-line cover with the author and time; other comments and replies read normally. Expand some replies: matching replies arrive covered.
+14. **Import/export.** Settings → **Share rules** → **Import from file…** and pick `examples/test-rules.txt`. Two rules are added. **Export all rules** downloads a `.txt` you can send to someone else.
 
 For a fuller checklist covering every page type, overlay behaviour and schedules, see `TEST_CASES.md`.
 
@@ -92,6 +98,7 @@ Doctor Doom
 - `[Name]` starts a rule. Each line under it is one keyword.
 - `start:` and `end:` are optional. Use YYYY-MM-DD, or YYYY-MM-DD HH:MM in 24-hour time. Times are local time on whoever imports the file.
 - `enabled: no` imports the rule switched off.
+- `mode: hide` removes matches from the page instead of covering them.
 
 Importing replaces rules with the same name (ignoring capitals and punctuation) and adds the rest. If the file has any mistake, nothing is imported, and the settings page lists the problems with line numbers.
 
@@ -127,6 +134,10 @@ npm test
 - **Site markup changes.** Card detection depends on YouTube's element names and Instagram's page structure. When either site changes, update the list in that platform's file.
 - **Instagram grids.** Explore and profile tiles often expose only an auto-generated image description, not the caption, so detection there is weaker than in the home feed.
 - **Instagram Reels viewer** (`/reels/`) is not covered yet.
+- **Google: suggestions only, google.com only.** Search results aren't filtered yet. Country sites (google.co.uk and so on) aren't included, and Google may show a short-lived empty frame where the hidden dropdown was.
+- **Chrome's address bar** can't be filtered: Chrome doesn't let extensions read or remove its suggestions. To stop search suggestions there, turn off "Improve searches and browsing" in `chrome://settings/syncSetup`.
+- **Comment context.** A reply to a spoiler comment is only covered if it matches a keyword itself, so "no way, really??" under a covered comment stays visible.
+- **Live chat** on streams and premieres is not checked.
 - **YouTube watch page.** The main video's player, title and description aren't covered if you open a spoiler video directly. The sidebar recommendations are covered.
 - **Matching is literal.** `Avenger` doesn't match `Avengers`; add the variants you care about. Content that never mentions a keyword (for example, a reaction video titled "I CAN'T BELIEVE THAT ENDING") won't be caught; that's what the Phase 2 semantic matching would explore.
 - **Late-arriving titles.** If a site renders a thumbnail first and its title in a later step, the thumbnail can show for a moment before the title arrives.

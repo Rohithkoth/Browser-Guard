@@ -26,6 +26,11 @@
           <span>Keywords <small>one per line; any of them triggers the rule</small></span>
           <textarea id="rule-keywords" rows="5" placeholder="Avengers: Doomsday&#10;Avengers Doomsday&#10;Doctor Doom"></textarea>
         </label>
+        <fieldset class="field choice">
+          <legend>When it matches</legend>
+          <label><input type="radio" name="rule-mode" value="cover" checked> Cover it <small>channel and upload time stay visible; you can reveal it</small></label>
+          <label><input type="radio" name="rule-mode" value="hide"> Remove it from the page <small>no cover, no thumbnail, no way to reveal</small></label>
+        </fieldset>
         <label class="field">
           <span>Start blocking <small>optional; e.g. release day, so trailers stay visible until then</small></span>
           <span class="row">
@@ -69,7 +74,7 @@ Doctor Doom
 [GTA VI]
 GTA 6
 GTA VI</pre>
-        <p class="hint"><code>[Name]</code> starts a rule; each line under it is a keyword. <code>start:</code> and <code>end:</code> are optional (YYYY-MM-DD, or YYYY-MM-DD HH:MM in 24-hour time, in your local time). <code>enabled: no</code> imports a rule switched off.</p>
+        <p class="hint"><code>[Name]</code> starts a rule; each line under it is a keyword. <code>start:</code> and <code>end:</code> are optional (YYYY-MM-DD, or YYYY-MM-DD HH:MM in 24-hour time, in your local time). <code>enabled: no</code> imports a rule switched off. <code>mode: hide</code> removes matches from the page instead of covering them.</p>
       </details>
     </section>
 

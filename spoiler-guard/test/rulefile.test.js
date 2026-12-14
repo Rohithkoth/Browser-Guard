@@ -27,6 +27,7 @@ test('parses names, keywords, comments and local-time dates', () => {
     keywords: ['Avengers Doomsday', 'Doctor Doom'],
     startsAt: new Date(2026, 11, 18, 19, 0).getTime(),
     expiresAt: new Date(2027, 2, 1).getTime(),
+    mode: 'cover',
     enabled: true,
   });
   assert.deepEqual(rules[1].keywords, ['GTA 6', 'GTA VI']);
@@ -76,8 +77,8 @@ test('enabled: no imports the rule turned off', () => {
 test('export and re-import gives back the same rules', () => {
   const original = [
     { id: 'a', name: 'Avengers: Doomsday', keywords: ['Avengers Doomsday', 'Doctor Doom'], enabled: true,
-      startsAt: new Date(2026, 11, 18, 19, 30).getTime(), expiresAt: new Date(2027, 2, 1).getTime() },
-    { id: 'b', name: 'Paused one', keywords: ['severance'], enabled: false, startsAt: null, expiresAt: null },
+      startsAt: new Date(2026, 11, 18, 19, 30).getTime(), expiresAt: new Date(2027, 2, 1).getTime(), mode: 'cover' },
+    { id: 'b', name: 'Paused one', keywords: ['severance'], enabled: false, startsAt: null, expiresAt: null, mode: 'hide' },
   ];
   const text = SG.formatRuleFile(original);
   assert.match(text, /start: 2026-12-18 19:30/);
@@ -113,4 +114,20 @@ test('a file listing the same rule twice adds it once', () => {
   assert.equal(added, 1);
   assert.equal(updated, 1);
   assert.deepEqual(rules[0].keywords, ['keyword two']);
+});
+
+test('mode: hide round-trips through rule files; default is cover', () => {
+  const { rules, errors } = SG.parseRuleFile('[Gone]\nmode: hide\nsome show\n\n[Covered]\nother show', NOW);
+  assert.deepEqual(errors, []);
+  assert.equal(rules[0].mode, 'hide');
+  assert.equal(rules[1].mode, 'cover');
+  const text = SG.formatRuleFile(rules);
+  assert.match(text, /\[Gone\]\nmode: hide\nsome show/);
+  assert.doesNotMatch(text.split('[Covered]')[1], /mode:/);
+  assert.deepEqual(SG.parseRuleFile(text, NOW).rules, rules);
+});
+
+test('an unknown mode is reported', () => {
+  const { errors } = SG.parseRuleFile('[X]\nmode: blur\nkeyword here', NOW);
+  assert.match(errors.join(' '), /Line 2: mode must be "cover" or "hide"/);
 });

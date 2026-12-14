@@ -4,6 +4,7 @@
   const CONCEALED_CLASS = 'sg-concealed';
   const RELATIVE_CLASS = 'sg-relative';
   const HOST_CLASS = 'sg-overlay-host';
+  const REMOVED_CLASS = 'sg-removed';
   // How long the "Click again to show title" confirmation stays armed.
   const CONFIRM_MS = 3000;
 
@@ -42,6 +43,11 @@
       color: #f2f2f2; background: transparent; border: 1px solid #5a5a66;
     }
     button:hover { border-color: #9a9aa6; }
+    /* Compact: a single row, for short items like comments. */
+    .box.compact { flex-direction: row; justify-content: flex-start; flex-wrap: wrap;
+      gap: 4px 10px; padding: 4px 12px; text-align: left; }
+    .box.compact .rules, .box.compact .meta { -webkit-line-clamp: 1; }
+    .box.compact button { margin: 0 0 0 auto; }
     button.confirm { background: #f2f2f2; color: #16161a; border-color: #f2f2f2; }
   `;
 
@@ -134,7 +140,8 @@
     titleEl.hidden = true;
     box.append(make('div', 'brand', 'Spoiler Guard'), names, meta, titleEl);
 
-    host._sg = { names, meta, titleEl, stage: 'covered', details: {}, button: null, render: () => {} };
+    if (details && details.compact) box.classList.add('compact');
+    host._sg = { box, names, meta, titleEl, stage: 'covered', details: {}, button: null, render: () => {} };
     if (onReveal) {
       host._sg.button = make('button');
       host._sg.button.type = 'button';
@@ -189,15 +196,28 @@
     card.classList.add(CONCEALED_CLASS);
   }
 
-  function reveal(card) {
+  // Takes the card out of the page layout entirely: no cover, no thumbnail,
+  // no reveal button. The page reflows as if the item weren't there.
+  function remove(card) {
     const host = findHost(card);
     if (host) host.remove();
     card.classList.remove(CONCEALED_CLASS, RELATIVE_CLASS);
+    card.classList.add(REMOVED_CLASS);
+  }
+
+  function reveal(card) {
+    const host = findHost(card);
+    if (host) host.remove();
+    card.classList.remove(CONCEALED_CLASS, RELATIVE_CLASS, REMOVED_CLASS);
   }
 
   function isConcealed(card) {
-    return card.classList.contains(CONCEALED_CLASS);
+    return card.classList.contains(CONCEALED_CLASS) || card.classList.contains(REMOVED_CLASS);
   }
 
-  SG.overlay = { conceal, reveal, isConcealed, findHost, HOST_CLASS, CONCEALED_CLASS };
+  function isRemoved(card) {
+    return card.classList.contains(REMOVED_CLASS);
+  }
+
+  SG.overlay = { conceal, remove, reveal, isConcealed, isRemoved, findHost, HOST_CLASS, CONCEALED_CLASS, REMOVED_CLASS };
 })(globalThis);

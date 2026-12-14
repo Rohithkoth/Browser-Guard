@@ -21,3 +21,8 @@
   pointer-events: auto !important;
   border-radius: inherit;
 }
+
+/* Removed: the item is taken out of the page entirely ("Remove from page" rules). */
+.sg-removed {
+  display: none !important;
+}

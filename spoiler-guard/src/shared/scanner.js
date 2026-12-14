@@ -36,9 +36,13 @@
   const CONTENT_ID = /(?:[?&]v=|\/shorts\/|\/p\/|\/reel\/)([\w-]+)/;
   const CONTENT_LINK = 'a[href*="v="], a[href*="/shorts/"], a[href*="/p/"], a[href*="/reel/"]';
 
+  // Comment links carry the comment's own id (?lc=...) next to the video id.
+  const COMMENT_ID = /[?&]lc=([\w.-]+)/;
+
   function contentId(card) {
     const link = card.tagName === 'A' ? card : card.querySelector(CONTENT_LINK);
-    const m = link && CONTENT_ID.exec(link.getAttribute('href') || '');
+    const href = (link && link.getAttribute('href')) || '';
+    const m = COMMENT_ID.exec(href) || CONTENT_ID.exec(href);
     return m ? m[1] : '';
   }
 
@@ -86,7 +90,7 @@
       if (!adapter.getDetails) return {};
       const d = adapter.getDetails(card);
       const safe = (part) => (part && !SG.matchText(part, compiled).length ? part : '');
-      return { title: d.title || '', channel: safe(d.channel), age: safe(d.age) };
+      return { title: d.title || '', channel: safe(d.channel), age: safe(d.age), compact: Boolean(d.compact) };
     }
 
     function processCard(card) {
@@ -99,8 +103,14 @@
 
         if (shownAnyway.has(card) && shownAnyway.get(card) !== id) shownAnyway.delete(card);
 
-        const hits = compiled.length && !shownAnyway.has(card) ? SG.matchText(text, compiled) : [];
-        if (hits.length) {
+        const hits = compiled.length ? SG.matchText(text, compiled) : [];
+        // Removal wins over everything, including an earlier "Show video": a
+        // "remove" rule, or a site where covers make no sense (search
+        // suggestions). The item is taken out of the page with no way to reveal it.
+        if (hits.length && (adapter.removeMatches || hits.some((h) => h.mode === 'hide'))) {
+          SG.overlay.remove(card);
+        } else if (hits.length && !shownAnyway.has(card)) {
+          if (SG.overlay.isRemoved(card)) SG.overlay.reveal(card);
           // A reused card now showing a different video gets a fresh cover, so
           // a title revealed for the old video doesn't carry over.
           if (prev && prev.id !== id) SG.overlay.reveal(card);
@@ -208,7 +218,7 @@
     }
 
     function signatureOf(rules) {
-      return JSON.stringify(rules.map((r) => [r.id, r.name, r.matchers]));
+      return JSON.stringify(rules.map((r) => [r.id, r.name, r.mode, r.matchers]));
     }
 
     // Called on startup and whenever rules change, are toggled, start or end.
@@ -227,7 +237,7 @@
         // Nothing to match: reveal anything still concealed and stop observing
         // so the extension costs nothing while idle.
         stopObserving();
-        for (const card of doc.querySelectorAll('.' + SG.overlay.CONCEALED_CLASS)) {
+        for (const card of doc.querySelectorAll('.' + SG.overlay.CONCEALED_CLASS + ', .' + SG.overlay.REMOVED_CLASS)) {
           SG.overlay.reveal(card);
         }
       }

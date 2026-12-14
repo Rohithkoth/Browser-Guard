@@ -7,6 +7,7 @@
   //   [Avengers: Doomsday]
   //   start: 2026-12-18 19:00      (optional; date, or date and 24-hour time)
   //   end: 2027-03-01              (optional)
+  //   mode: hide                   (optional; remove matches instead of covering them)
   //   Avengers Doomsday
   //   Doctor Doom
   //
@@ -15,7 +16,7 @@
   // wherever the file is imported.
 
   const HEADER = /^\[(.+)\]$/;
-  const SETTING = /^(start|end|enabled)\s*:\s*(.*)$/i;
+  const SETTING = /^(start|end|enabled|mode)\s*:\s*(.*)$/i;
   const DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/;
 
   function parseDate(value) {
@@ -51,7 +52,7 @@
 
       const header = HEADER.exec(line);
       if (header) {
-        current = { name: header[1].trim(), keywords: [], startsAt: null, expiresAt: null, enabled: true, line: i + 1 };
+        current = { name: header[1].trim(), keywords: [], startsAt: null, expiresAt: null, enabled: true, mode: 'cover', line: i + 1 };
         rules.push(current);
         return;
       }
@@ -65,6 +66,11 @@
         const value = setting[2].trim();
         if (key === 'enabled') {
           current.enabled = !/^(no|false|off)$/i.test(value);
+        } else if (key === 'mode') {
+          const mode = value.toLowerCase();
+          if (mode === 'hide' || mode === 'remove') current.mode = 'hide';
+          else if (mode === 'cover') current.mode = 'cover';
+          else errors.push(`${where}: mode must be "cover" or "hide", not "${value}".`);
         } else {
           const ms = parseDate(value);
           if (Number.isNaN(ms)) errors.push(`${where}: "${value}" isn't a date. Use YYYY-MM-DD or YYYY-MM-DD HH:MM.`);
@@ -90,13 +96,15 @@
     const out = [
       '# Spoiler Guard rules',
       '# Each rule starts with [Name]. Lines below it are keywords, one per line.',
-      '# Optional: "start: YYYY-MM-DD HH:MM", "end: YYYY-MM-DD HH:MM", "enabled: no".',
+      '# Optional: "start: YYYY-MM-DD HH:MM", "end: YYYY-MM-DD HH:MM", "enabled: no",',
+      '# "mode: hide" (remove matches from the page instead of covering them).',
     ];
     for (const rule of rules) {
       out.push('', `[${rule.name}]`);
       if (rule.startsAt != null) out.push(`start: ${formatDate(rule.startsAt)}`);
       if (rule.expiresAt != null) out.push(`end: ${formatDate(rule.expiresAt)}`);
       if (!rule.enabled) out.push('enabled: no');
+      if (rule.mode === 'hide') out.push('mode: hide');
       out.push(...rule.keywords);
     }
     return out.join('\n') + '\n';

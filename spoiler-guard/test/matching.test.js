@@ -60,8 +60,11 @@ test('multiple rules match independently and return names, not keywords', () => 
     rule({ id: 'c', name: 'Unrelated', keywords: ['Severance'] }),
   ];
   const hits = matches('Doctor Doom shows up in GTA 6?!', rules);
-  assert.deepEqual(hits, [{ id: 'a', name: 'Avengers: Doomsday' }, { id: 'b', name: 'GTA VI' }]);
-  for (const hit of hits) assert.deepEqual(Object.keys(hit).sort(), ['id', 'name']);
+  assert.deepEqual(hits, [
+    { id: 'a', name: 'Avengers: Doomsday', mode: 'cover' },
+    { id: 'b', name: 'GTA VI', mode: 'cover' },
+  ]);
+  for (const hit of hits) assert.deepEqual(Object.keys(hit).sort(), ['id', 'mode', 'name']);
 });
 
 test('disabled rules do not match', () => {
@@ -154,4 +157,12 @@ test('validateRuleInput: end date must be after start date', () => {
   assert.deepEqual(ok.errors, []);
   assert.equal(ok.value.startsAt, NOW + HOUR);
   assert.equal(ok.value.expiresAt, null);
+});
+
+test('rules default to cover mode; older rules without a mode still cover', () => {
+  assert.equal(SG.ruleMode({}), 'cover');
+  assert.equal(SG.ruleMode({ mode: 'hide' }), 'hide');
+  assert.equal(SG.compileRules([rule()], NOW)[0].mode, 'cover');
+  assert.equal(matches('Avengers Doomsday', [rule({ mode: 'hide' })])[0].mode, 'hide');
+  assert.equal(SG.validateRuleInput({ name: 'x', keywords: ['xyzzy'], mode: 'hide' }, NOW).value.mode, 'hide');
 });

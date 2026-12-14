@@ -4,7 +4,8 @@ html.sg-armed :is(
   ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer,
   ytd-grid-video-renderer, ytd-playlist-video-renderer, ytd-reel-item-renderer,
   yt-lockup-view-model, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2,
-  ytd-playlist-renderer, ytd-radio-renderer
+  ytd-playlist-renderer, ytd-radio-renderer,
+  ytd-comment-view-model, ytd-comment-renderer
 ):not([data-sg-checked]) {
   visibility: hidden !important;
 }

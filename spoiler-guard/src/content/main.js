@@ -26,6 +26,7 @@
       const now = Date.now();
       const compiled = enabled ? SG.compileRules(rules, now) : [];
       scanner.setRules(compiled);
+      if (adapter.onRules) adapter.onRules(compiled);
       html.classList.toggle(ARMED_CLASS, compiled.length > 0);
       scheduleNextChange(enabled ? SG.nextChange(rules, now) : null, now);
     } catch (err) {

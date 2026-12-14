@@ -5,7 +5,10 @@
 
   // Rule shape stored in chrome.storage.local:
   // { id, name, keywords: string[], enabled: boolean,
-  //   startsAt: number|null, expiresAt: number|null, createdAt: number }
+  //   startsAt: number|null, expiresAt: number|null, createdAt: number,
+  //   mode: 'cover' | 'hide' }
+  // mode 'cover' (the default, and what older rules get) covers a match with a
+  // card you can reveal; 'hide' removes the match from the page entirely.
   // startsAt and expiresAt are optional. A rule blocks from startsAt (inclusive)
   // until expiresAt (exclusive); a missing bound means "no limit on that side".
 
@@ -16,6 +19,10 @@
     if (rule.startsAt != null && now < rule.startsAt) return false;
     if (rule.expiresAt != null && now >= rule.expiresAt) return false;
     return Array.isArray(rule.keywords) && rule.keywords.length > 0;
+  }
+
+  function ruleMode(rule) {
+    return rule && rule.mode === 'hide' ? 'hide' : 'cover';
   }
 
   function ruleStatus(rule, now) {
@@ -30,7 +37,7 @@
     for (const rule of rules || []) {
       if (!isRuleActive(rule, now)) continue;
       const matchers = rule.keywords.map(SG.compileKeyword).filter(Boolean);
-      if (matchers.length) compiled.push({ id: rule.id, name: rule.name, matchers });
+      if (matchers.length) compiled.push({ id: rule.id, name: rule.name, mode: ruleMode(rule), matchers });
     }
     return compiled;
   }
@@ -43,7 +50,7 @@
     const hits = [];
     for (const rule of compiledRules) {
       if (rule.matchers.some((m) => SG.keywordMatches(m, prepared))) {
-        hits.push({ id: rule.id, name: rule.name });
+        hits.push({ id: rule.id, name: rule.name, mode: rule.mode });
       }
     }
     return hits;
@@ -103,7 +110,7 @@
     if (short.length) {
       warnings.push(`Very short keywords can block unrelated posts: ${short.join(', ')}`);
     }
-    return { errors, warnings, value: { name, keywords, startsAt, expiresAt } };
+    return { errors, warnings, value: { name, keywords, startsAt, expiresAt, mode: ruleMode(input) } };
   }
 
   function newRuleId() {
@@ -115,6 +122,7 @@
   Object.assign(SG, {
     isRuleActive,
     ruleStatus,
+    ruleMode,
     compileRules,
     matchText,
     nextChange,

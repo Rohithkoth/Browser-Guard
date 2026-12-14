@@ -101,3 +101,20 @@ test('export produces a file that imports back to the same rules', async () => {
   assert.equal(other.store.rules.length, 1);
   assert.equal(other.store.rules[0].startsAt, start);
 });
+
+test('the settings form saves the "remove from page" choice and loads it back on edit', async () => {
+  const ctx = openSettings();
+  await settle();
+  ctx.$('rule-name').value = 'Gone';
+  ctx.$('rule-keywords').value = 'some show';
+  ctx.w.document.querySelector('input[name="rule-mode"][value="hide"]').checked = true;
+  ctx.$('rule-form').dispatchEvent(new ctx.w.Event('submit', { cancelable: true }));
+  await settle();
+  assert.equal(ctx.store.rules[0].mode, 'hide');
+  assert.match(ctx.$('rule-list').textContent, /Removes/);
+  // The form resets to "cover" for the next rule.
+  assert.equal(ctx.w.document.querySelector('input[name="rule-mode"]:checked').value, 'cover');
+  // Editing loads the saved choice.
+  [...ctx.w.document.querySelectorAll('.rule button')].find((b) => b.textContent === 'Edit').click();
+  assert.equal(ctx.w.document.querySelector('input[name="rule-mode"]:checked').value, 'hide');
+});
